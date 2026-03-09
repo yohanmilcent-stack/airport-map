@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>World Airport Map</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #080c14;
+      --surface: #0d1520;
+      --border: #1a2840;
+      --accent: #00d4ff;
+      --accent2: #ff6b35;
+      --text: #e8f4f8;
+      --muted: #5a7a8a;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 1000;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--accent);
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+      animation: pulse 3s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.7; transform: scale(0.95); }
+    }
+
+    .logo-text {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .logo-text span { color: var(--accent); }
+
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 16px;
+      border-radius: 4px;
+      text-decoration: none;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transition: all 0.2s;
+    }
+
+    .nav-link.primary {
+      background: var(--accent);
+      color: var(--bg);
+    }
+
+    .nav-link.primary:hover {
+      background: #00eeff;
+      transform: translateY(-1px);
+    }
+
+    .nav-link.secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .nav-link.secondary:hover {
+      color: var(--text);
+      border-color: var(--muted);
+    }
+
+    .nav-link svg {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+    }
+
+    .status-bar {
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-shrink: 0;
+    }
+
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: blink 2s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .dot.orange { background: var(--accent2); animation: none; }
+
+    #map {
+      flex: 1;
+      width: 100%;
+    }
+
+    /* Leaflet overrides */
+    .leaflet-container {
+      background: #060a10 !important;
+    }
+
+    .leaflet-popup-content-wrapper {
+      background: var(--surface) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 8px !important;
+      box-shadow: 0 8px 32px rgba(0,212,255,0.15) !important;
+      padding: 0 !important;
+      overflow: hidden;
+    }
+
+    .leaflet-popup-tip {
+      background: var(--surface) !important;
+    }
+
+    .leaflet-popup-content {
+      margin: 0 !important;
+      min-width: 260px;
+    }
+
+    .popup-header {
+      background: linear-gradient(135deg, rgba(0,212,255,0.15), rgba(255,107,53,0.08));
+      border-bottom: 1px solid var(--border);
+      padding: 14px 18px 12px;
+    }
+
+    .popup-city {
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .popup-airport {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--accent);
+      margin-top: 3px;
+      letter-spacing: 0.05em;
+    }
+
+    .popup-body {
+      padding: 14px 18px;
+    }
+
+    .popup-description {
+      font-size: 12px;
+      line-height: 1.6;
+      color: #8aa8b8;
+      font-family: 'Syne', sans-serif;
+    }
+
+    .popup-coords {
+      font-family: 'Space Mono', monospace;
+      font-size: 9px;
+      color: var(--muted);
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .leaflet-popup-close-button {
+      color: var(--muted) !important;
+      font-size: 18px !important;
+      top: 8px !important;
+      right: 10px !important;
+    }
+
+    .leaflet-popup-close-button:hover {
+      color: var(--text) !important;
+    }
+
+    /* Custom marker */
+    .custom-marker {
+      width: 20px;
+      height: 20px;
+      position: relative;
+    }
+
+    .marker-inner {
+      width: 12px;
+      height: 12px;
+      background: var(--accent);
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      position: absolute;
+      top: 0;
+      left: 4px;
+      box-shadow: 0 0 12px rgba(0,212,255,0.8);
+      animation: markerPulse 2s ease-in-out infinite;
+    }
+
+    @keyframes markerPulse {
+      0%, 100% { box-shadow: 0 0 8px rgba(0,212,255,0.6); }
+      50% { box-shadow: 0 0 20px rgba(0,212,255,1); }
+    }
+
+    .counter {
+      font-family: 'Space Mono', monospace;
+      font-size: 10px;
+      color: var(--accent);
+    }
+
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 12px 20px;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      z-index: 9999;
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all 0.3s ease;
+    }
+
+    #toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon"></div>
+    <div class="logo-text">World <span>Airport</span> Map</div>
+  </div>
+  <nav>
+    <a class="nav-link primary" href="https://forms.fillout.com/t/i77MJeDhG6us" target="_blank">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+      Submit a City
+    </a>
+    <a class="nav-link secondary" href="https://airtable.com/appUPyGo1sO56M35Q/tblRfnuUdtOLt10am/viwMKiapY8zqwELZf" target="_blank">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+      View Database
+    </a>
+  </nav>
+</header>
+
+<div class="status-bar">
+  <div class="status-item">
+    <div class="dot"></div>
+    <span>LIVE — updates every 60s</span>
+  </div>
+  <div class="status-item">
+    <div class="dot orange"></div>
+    <span id="airport-count">Loading airports...</span>
+  </div>
+  <div class="status-item">
+    <span id="last-update">—</span>
+  </div>
+</div>
+
+<div id="map"></div>
+<div id="toast">✈ New airport added to the map</div>
+
+<script>
+  const AIRTABLE_TOKEN = 'patxx7d6Yk5CVQxzu.f1d8a3523e1e3bc724338271e694c65c0d2b2781f514c6d79ca3164ce9b32bc2';
+  const BASE_ID = 'appUPyGo1sO56M35Q';
+  const TABLE_ID = 'tblRfnuUdtOLt10am';
+
+  // Init map
+  const map = L.map('map', {
+    center: [20, 0],
+    zoom: 2,
+    zoomControl: true,
+    attributionControl: false
+  });
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19
+  }).addTo(map);
+
+  // Custom marker icon
+  function createIcon() {
+    return L.divIcon({
+      html: `<div class="custom-marker"><div class="marker-inner"></div></div>`,
+      className: '',
+      iconSize: [20, 20],
+      iconAnchor: [10, 18],
+      popupAnchor: [0, -20]
+    });
+  }
+
+  let markers = {};
+  let previousCount = 0;
+
+  async function fetchAirports() {
+    try {
+      const res = await fetch(
+        `https://api.airtable.com/v0/${BASE_ID}/${TABLE_ID}?pageSize=100`,
+        { headers: { Authorization: `Bearer ${AIRTABLE_TOKEN}` } }
+      );
+      const data = await res.json();
+      if (!data.records) return;
+
+      const records = data.records;
+
+      // Check for new additions
+      if (previousCount > 0 && records.length > previousCount) {
+        showToast();
+      }
+      previousCount = records.length;
+
+      // Update counter
+      document.getElementById('airport-count').textContent =
+        `${records.length} airport${records.length !== 1 ? 's' : ''} mapped`;
+
+      // Update timestamp
+      const now = new Date();
+      document.getElementById('last-update').textContent =
+        `Last sync: ${now.toLocaleTimeString()}`;
+
+      // Add new markers
+      records.forEach(record => {
+        const id = record.id;
+        if (markers[id]) return; // already on map
+
+        const f = record.fields;
+        const lat = parseFloat(f.Latitude || f.latitude);
+        const lng = parseFloat(f.Longitude || f.longitude);
+        if (isNaN(lat) || isNaN(lng)) return;
+
+        const city = f.City || f.city || '—';
+        const country = f.Country || f.country || '—';
+        const airport = f['Airport Name'] || f.airport_name || '—';
+        const desc = f.Description || f.description || '—';
+
+        const popup = `
+          <div class="popup-header">
+            <div class="popup-city">${city}, ${country}</div>
+            <div class="popup-airport">✈ ${airport}</div>
+          </div>
+          <div class="popup-body">
+            <div class="popup-description">${desc}</div>
+            <div class="popup-coords">${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E</div>
+          </div>
+        `;
+
+        const marker = L.marker([lat, lng], { icon: createIcon() })
+          .addTo(map)
+          .bindPopup(popup, { maxWidth: 320 });
+
+        markers[id] = marker;
+      });
+
+    } catch (err) {
+      console.error('Airtable fetch error:', err);
+    }
+  }
+
+  function showToast() {
+    const toast = document.getElementById('toast');
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3500);
+  }
+
+  // Initial load + auto-refresh
+  fetchAirports();
+  setInterval(fetchAirports, 60000);
+</script>
+</body>
+</html>
